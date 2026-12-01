@@ -2137,6 +2137,9 @@
     })();
 
     const CSV_PROXY_URL = "https://shy-fog-bb74svitlo-proxy.propro3107.workers.dev";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwCPd6O4RHTQ1VdozR95_IH-x3VpC7Q6OkyE8HJOlOisSjQjPzBuc_su3vuIn-y2kP9/exec";
+    const SHEET_ID = "1LZWXZ6w5R4Lq5afipAa1YHjLyO8lVizPvRCPdOvdmbc";
+    const SHEET_NAME = "Аркуш1";
     let allData = [];
     let currentQueue = "1.1";
     let currentTab = 1;
@@ -2156,17 +2159,37 @@
     // автооновлення даних
     setInterval(() => init(true), 120000);
 
-    async function getScheduleData(retries = 5) {
-        // УВАГА: Якщо вкладка в твоїй таблиці знизу називається не "Аркуш1", а "Sheet1", обов'язково зміни це в посиланні!
-        const url = `https://opensheet.elk.sh/1LZWXZ6w5R4Lq5afipAa1YHjLyO8lVizPvRCPdOvdmbc/Аркуш1`;
+    async function getScheduleData(retries = 2) {
         try {
-            const r = await fetch(url, { cache: "no-cache" });
-            if (!r.ok) throw new Error("Bad status " + r.status);
-            return await r.json(); // OpenSheet одразу віддає готовий JSON!
+            const r = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`);
+            if (r.ok) {
+                const data = await r.json();
+                if (Array.isArray(data)) {
+                    const valid = data.map(normalizeHeaders).filter(row => row.group_id && row.schedule_text);
+                    if (valid.length > 0) return valid;
+                }
+            }
         } catch (e) {
-            if (retries > 0) return getScheduleData(retries - 1);
+            console.warn("Apps Script GET error, trying direct CSV:", e);
+        }
+
+        try {
+            const directCsvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}&t=${Date.now()}`;
+            const rDirect = await fetch(directCsvUrl);
+            if (rDirect.ok) {
+                const csvText = await rDirect.text();
+                const valid = parseCSV(csvText).filter(row => row.group_id && row.schedule_text);
+                if (valid.length > 0) return valid;
+            }
+        } catch (e) {
+            if (retries > 0) {
+                await new Promise(res => setTimeout(res, 700));
+                return getScheduleData(retries - 1);
+            }
             throw e;
         }
+
+        throw new Error("Не вдалося отримати дані графіка");
     }
 
     function toggleDayModal() {
@@ -2895,16 +2918,13 @@
         function formatUpdateTime(raw) {
         if (!raw) return "";
         const months = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+        const parts = String(raw).trim().split(" ");
+        if (parts.length < 2) return `Оновлено: ${raw}`;
 
-        // Розбиваємо рядок "25.11.2025 22:25:34" на дату і час
-        const [datePart, timePart] = raw.split(" ");
-
-        // 🔥 ВИПРАВЛЕННЯ ТУТ:
-        // Було: const [Y, M, D] = datePart.split("-").map(Number);
-        // Стало (для формату 25.11.2025):
+        const [datePart, timePart] = parts;
         const [D, M, Y] = datePart.split(".").map(Number);
-
         const [h, m] = timePart.split(":").map(Number);
+        if (!D || !M || !Y || isNaN(h) || isNaN(m)) return `Оновлено: ${raw}`;
 
         const dt = new Date(Y, M - 1, D, h, m);
         const now = new Date();
