@@ -2137,7 +2137,6 @@
     })();
 
     const CSV_PROXY_URL = "https://shy-fog-bb74svitlo-proxy.propro3107.workers.dev";
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwCPd6O4RHTQ1VdozR95_IH-x3VpC7Q6OkyE8HJOlOisSjQjPzBuc_su3vuIn-y2kP9/exec";
     const SHEET_ID = "1LZWXZ6w5R4Lq5afipAa1YHjLyO8lVizPvRCPdOvdmbc";
     const SHEET_NAME = "Аркуш1";
     let allData = [];
@@ -2161,7 +2160,7 @@
 
     async function getScheduleData(retries = 2) {
         try {
-            const r = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`);
+            const r = await fetch(`./schedule.json?t=${Date.now()}`);
             if (r.ok) {
                 const data = await r.json();
                 if (Array.isArray(data)) {
@@ -2170,7 +2169,7 @@
                 }
             }
         } catch (e) {
-            console.warn("Apps Script GET error, trying direct CSV:", e);
+            console.warn("schedule.json error, trying direct CSV:", e);
         }
 
         try {
